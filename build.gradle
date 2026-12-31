@@ -1,0 +1,170 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '3.3.2'
+group = 'com.makar.alien'
+base { archivesName = 'Trepod' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods { alien { source sourceSets.main } }
+        }
+        client { }
+        server { args '--nogui' }
+    }
+}
+
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+def originalModelResources = layout.projectDirectory.dir('model-source')
+def generatedAlienResources = layout.buildDirectory.dir('generated/alienResources')
+sourceSets.main.resources.srcDir(originalModelResources)
+sourceSets.main.resources.srcDir(generatedAlienResources)
+
+tasks.register('generateTripodAudio', Exec) {
+    def audioDir = generatedAlienResources.map { it.dir('assets/alien/sounds') }
+    outputs.dir(audioDir)
+    doFirst {
+        audioDir.get().asFile.mkdirs()
+    }
+    commandLine '/usr/bin/python3', file('tools/generate_tripod_audio.py').absolutePath,
+            audioDir.get().asFile.absolutePath
+}
+
+tasks.register('generateTripodTexture') {
+    def outputFile = generatedAlienResources.map { it.file('assets/alien/textures/entity/tripod.png') }
+    outputs.file(outputFile)
+    doLast {
+        def out = outputFile.get().asFile
+        out.parentFile.mkdirs()
+        def image = new java.awt.image.BufferedImage(2048, 2048, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def g = image.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
+        g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
+        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER))
+        g.scale(2.0, 2.0)
+
+        def metal = { ox, oy, tones, seed, polished ->
+            g.setClip(ox, oy, 512, 512)
+            float[] stops = [0.0F, 0.18F, 0.34F, 0.47F, 0.55F, 0.76F, 1.0F] as float[]
+            g.setPaint(new java.awt.LinearGradientPaint(
+                    new java.awt.geom.Point2D.Double(ox + 12.0F, oy + 10.0F),
+                    new java.awt.geom.Point2D.Double(ox + 500.0F, oy + 490.0F),
+                    stops, tones))
+            g.fillRect(ox, oy, 512, 512)
+
+            float[] sheenStops = [0.0F, 0.28F, 0.42F, 0.50F, 0.60F, 1.0F] as float[]
+            java.awt.Color[] sheenColors = [
+                    new java.awt.Color(255, 255, 255, 0),
+                    new java.awt.Color(245, 252, 255, polished ? 12 : 7),
+                    new java.awt.Color(255, 255, 255, polished ? 34 : 18),
+                    new java.awt.Color(220, 238, 242, polished ? 19 : 9),
+                    new java.awt.Color(255, 255, 255, 4),
+                    new java.awt.Color(255, 255, 255, 0)
+            ] as java.awt.Color[]
+            g.setPaint(new java.awt.LinearGradientPaint(
+                    new java.awt.geom.Point2D.Double(ox + 58.0F, oy + 18.0F),
+                    new java.awt.geom.Point2D.Double(ox + 410.0F, oy + 500.0F),
+                    sheenStops, sheenColors))
+            g.fillRect(ox, oy, 512, 512)
+
+            def random = new java.util.Random(seed)
+            for (int i = 0; i < 520; i++) {
+                int px = ox + 8 + random.nextInt(496)
+                int py = oy + 8 + random.nextInt(496)
+                int alpha = 4 + random.nextInt(polished ? 8 : 10)
+                int len = 12 + random.nextInt(95)
+                int shade = 190 + random.nextInt(55)
+                g.setColor(new java.awt.Color(shade, Math.min(255, shade + 2), Math.min(255, shade + 3), alpha))
+                g.setStroke(new java.awt.BasicStroke(0.45F))
+                if (i % 5 == 0) {
+                    g.drawLine(px, py, px, Math.min(oy + 508, py + len))
+                } else {
+                    g.drawLine(px, py, Math.min(ox + 508, px + len), py)
+                }
+            }
+
+            g.setStroke(new java.awt.BasicStroke(1.2F))
+            g.setColor(new java.awt.Color(245, 252, 255, polished ? 38 : 20))
+            g.drawRoundRect(ox + 18, oy + 18, 476, 476, 28, 28)
+            g.setStroke(new java.awt.BasicStroke(1.0F))
+            g.setColor(new java.awt.Color(8, 13, 16, polished ? 42 : 55))
+            g.drawRoundRect(ox + 22, oy + 22, 468, 468, 24, 24)
+            g.setStroke(new java.awt.BasicStroke(1.0F))
+            g.setColor(new java.awt.Color(245, 252, 255, polished ? 24 : 14))
+            g.drawLine(ox + 58, oy + 78, ox + 438, oy + 78)
+            g.setColor(new java.awt.Color(4, 8, 10, 28))
+            g.drawLine(ox + 58, oy + 436, ox + 438, oy + 436)
+            g.setClip(null)
+        }
+
+        metal(0, 0, [
+                new java.awt.Color(39, 48, 51), new java.awt.Color(61, 72, 75),
+                new java.awt.Color(111, 123, 125), new java.awt.Color(76, 88, 91),
+                new java.awt.Color(49, 59, 62), new java.awt.Color(83, 95, 98),
+                new java.awt.Color(37, 45, 48)
+        ] as java.awt.Color[], 73121L, false)
+        metal(512, 0, [
+                new java.awt.Color(67, 78, 82), new java.awt.Color(130, 143, 148),
+                new java.awt.Color(191, 202, 205), new java.awt.Color(235, 241, 241),
+                new java.awt.Color(166, 181, 184), new java.awt.Color(101, 115, 119),
+                new java.awt.Color(58, 69, 73)
+        ] as java.awt.Color[], 73122L, true)
+        metal(0, 512, [
+                new java.awt.Color(55, 66, 68), new java.awt.Color(89, 101, 102),
+                new java.awt.Color(148, 157, 151), new java.awt.Color(188, 192, 181),
+                new java.awt.Color(132, 145, 143), new java.awt.Color(73, 84, 86),
+                new java.awt.Color(46, 56, 59)
+        ] as java.awt.Color[], 73123L, false)
+        metal(512, 512, [
+                new java.awt.Color(28, 36, 39), new java.awt.Color(49, 59, 62),
+                new java.awt.Color(90, 101, 103), new java.awt.Color(126, 137, 137),
+                new java.awt.Color(80, 91, 94), new java.awt.Color(43, 52, 55),
+                new java.awt.Color(25, 32, 35)
+        ] as java.awt.Color[], 73124L, false)
+
+        javax.imageio.ImageIO.write(image, 'png', out)
+        g.dispose()
+    }
+}
+
+processResources {
+    var replaceProperties = [
+            minecraft_version: '1.20.1',
+            minecraft_version_range: '[1.20.1,1.20.2)',
+            forge_version: '47.2.0',
+            forge_version_range: '[47.2.0,)',
+            loader_version_range: '[47,)',
+            mod_id: 'alien',
+            mod_name: 'Alien Tripod Stalker',
+            mod_license: 'All Rights Reserved',
+            mod_version: project.version,
+            mod_authors: 'Makar',
+            mod_description: 'A colossal three-legged alien walker using a dedicated Blockbench model.'
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml']) { expand replaceProperties }
+    dependsOn tasks.named('generateTripodTexture'), tasks.named('generateTripodAudio')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

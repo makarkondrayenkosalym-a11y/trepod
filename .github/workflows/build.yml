@@ -32,7 +32,7 @@ jobs:
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Alien-Tripod-3.3.3
+          name: Trepod-3.3.2
           path: build/libs/*.jar
           if-no-files-found: error
       - name: Publish tagged release
